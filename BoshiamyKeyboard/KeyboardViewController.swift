@@ -1,0 +1,407 @@
+import UIKit
+
+final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedback {
+
+    var enableInputClicksWhenVisible: Bool { true }
+
+    private enum Mode { case chinese, english, numbers }
+    private var mode: Mode = .chinese
+    private var capsOn = false
+    private var composing = ""
+    private var lastCommitted: String?
+
+    private let defaults = UserDefaults(suiteName: "group.com.linlin.boshiamy")
+    private var keyScale: CGFloat {
+        let v = defaults?.double(forKey: "keyScale") ?? 0
+        return v == 0 ? 1.0 : CGFloat(v)
+    }
+    private var soundOn: Bool {
+        defaults?.object(forKey: "soundOn") as? Bool ?? true
+    }
+
+    private let candidateScroll = UIScrollView()
+    private let candidateStack = UIStackView()
+    private let composingLabel = UILabel()
+    private let keysStack = UIStackView()
+    private var heightConstraint: NSLayoutConstraint?
+
+    // MARK: - Lifecycle
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        _ = BoshiamyTable.shared
+        buildLayout()
+        rebuildKeys()
+        updateCandidates()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        rebuildKeys()
+        updateCandidates()
+    }
+
+    // MARK: - Layout
+
+    private func buildLayout() {
+        view.backgroundColor = UIColor.systemGray5
+
+        composingLabel.font = UIFont.systemFont(ofSize: 15)
+        composingLabel.textColor = .secondaryLabel
+        composingLabel.textAlignment = .center
+        composingLabel.translatesAutoresizingMaskIntoConstraints = false
+        composingLabel.widthAnchor.constraint(equalToConstant: 64).isActive = true
+
+        candidateStack.axis = .horizontal
+        candidateStack.spacing = 2
+        candidateStack.alignment = .center
+        candidateStack.translatesAutoresizingMaskIntoConstraints = false
+        candidateScroll.showsHorizontalScrollIndicator = false
+        candidateScroll.translatesAutoresizingMaskIntoConstraints = false
+        candidateScroll.addSubview(candidateStack)
+
+        let topBar = UIStackView(arrangedSubviews: [composingLabel, candidateScroll])
+        topBar.axis = .horizontal
+        topBar.spacing = 4
+        topBar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(topBar)
+
+        keysStack.axis = .vertical
+        keysStack.spacing = 6
+        keysStack.distribution = .fillEqually
+        keysStack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(keysStack)
+
+        NSLayoutConstraint.activate([
+            topBar.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
+            topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
+            topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
+            topBar.heightAnchor.constraint(equalToConstant: 44),
+            candidateStack.topAnchor.constraint(equalTo: candidateScroll.topAnchor),
+            candidateStack.bottomAnchor.constraint(equalTo: candidateScroll.bottomAnchor),
+            candidateStack.leadingAnchor.constraint(equalTo: candidateScroll.leadingAnchor),
+            candidateStack.trailingAnchor.constraint(equalTo: candidateScroll.trailingAnchor),
+            candidateStack.heightAnchor.constraint(equalTo: candidateScroll.heightAnchor),
+            keysStack.topAnchor.constraint(equalTo: topBar.bottomAnchor, constant: 6),
+            keysStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
+            keysStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
+            keysStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6)
+        ])
+        updateHeight()
+    }
+
+    private func updateHeight() {
+        let rowHeight: CGFloat = 50 * keyScale
+        let total = 44 + 6 + rowHeight * 4 + 6 * 3 + 10
+        if let existing = heightConstraint {
+            existing.constant = total
+        } else {
+            let c = view.heightAnchor.constraint(equalToConstant: total)
+            c.priority = .defaultHigh
+            c.isActive = true
+            heightConstraint = c
+        }
+    }
+
+    // MARK: - Keys
+
+    private func makeKey(_ title: String, fontSize: CGFloat = 20, special: Bool = false) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle(title, for: .normal)
+        button.titleLabel?.font = UIFont.systemFont(ofSize: fontSize * keyScale)
+        button.setTitleColor(.label, for: .normal)
+        button.backgroundColor = special ? UIColor.systemGray3 : UIColor.systemBackground
+        button.layer.cornerRadius = 6
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = 0.15
+        button.layer.shadowOffset = CGSize(width: 0, height: 1)
+        button.layer.shadowRadius = 0
+        return button
+    }
+
+    private func row(_ keys: [UIButton], weights: [CGFloat]? = nil) -> UIStackView {
+        let stack = UIStackView(arrangedSubviews: keys)
+        stack.axis = .horizontal
+        stack.spacing = 5
+        stack.distribution = .fill
+        if let weights = weights, weights.count == keys.count, let first = keys.first {
+            for (i, key) in keys.enumerated() where i > 0 {
+                key.widthAnchor.constraint(equalTo: first.widthAnchor, multiplier: weights[i] / weights[0]).isActive = true
+            }
+        } else if let first = keys.first {
+            for key in keys.dropFirst() {
+                key.widthAnchor.constraint(equalTo: first.widthAnchor).isActive = true
+            }
+        }
+        return stack
+    }
+
+    private func letterKey(_ letter: String) -> UIButton {
+        let title = (mode == .english && capsOn) ? letter.uppercased() : letter
+        let button = makeKey(title)
+        button.addTarget(self, action: #selector(letterTapped(_:)), for: .touchUpInside)
+        button.accessibilityIdentifier = letter
+        return button
+    }
+
+    private func rebuildKeys() {
+        updateHeight()
+        for sub in keysStack.arrangedSubviews {
+            keysStack.removeArrangedSubview(sub)
+            sub.removeFromSuperview()
+        }
+
+        switch mode {
+        case .chinese:
+            keysStack.addArrangedSubview(row("qwertyuiop".map { letterKey(String($0)) }))
+            keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) } + [letterKey("'")]))
+            var third: [UIButton] = [letterKey("[")]
+            third += "zxcvbnm".map { letterKey(String($0)) }
+            third.append(letterKey("]"))
+            third.append(backspaceKey())
+            keysStack.addArrangedSubview(row(third))
+        case .english:
+            keysStack.addArrangedSubview(row("qwertyuiop".map { letterKey(String($0)) }))
+            keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) }))
+            let shift = makeKey(capsOn ? "⬆︎" : "⇧", special: capsOn)
+            shift.addTarget(self, action: #selector(shiftTapped), for: .touchUpInside)
+            var third: [UIButton] = [shift]
+            third += "zxcvbnm".map { letterKey(String($0)) }
+            third.append(backspaceKey())
+            keysStack.addArrangedSubview(row(third, weights: [1.4] + Array(repeating: 1.0, count: 7) + [1.4]))
+        case .numbers:
+            keysStack.addArrangedSubview(row("1234567890".map { symbolKey(String($0)) }))
+            keysStack.addArrangedSubview(row(["-", "/", ":", "；", "(", ")", "$", "&", "@", "\""].map { symbolKey($0) }))
+            var third: [UIButton] = [symbolKey("．"), symbolKey("，"), symbolKey("、"), symbolKey("？"), symbolKey("！")]
+            third.append(symbolKey("'"))
+            third.append(backspaceKey())
+            keysStack.addArrangedSubview(row(third))
+        }
+
+        // Bottom row
+        var bottom: [UIButton] = []
+        var weights: [CGFloat] = []
+        if needsInputModeSwitchKey {
+            let globe = makeKey("🌐", fontSize: 17, special: true)
+            globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+            bottom.append(globe); weights.append(1.1)
+        }
+        let modeKey = makeKey(mode == .numbers ? "中文" : "123", fontSize: 15, special: true)
+        modeKey.addTarget(self, action: #selector(numbersTapped), for: .touchUpInside)
+        bottom.append(modeKey); weights.append(1.3)
+
+        if mode == .chinese {
+            let comma = makeKey("，", fontSize: 17)
+            comma.accessibilityIdentifier = ","
+            comma.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
+            bottom.append(comma); weights.append(1.0)
+        }
+
+        let langKey = makeKey(mode == .chinese ? "英" : "中", fontSize: 16, special: true)
+        langKey.addTarget(self, action: #selector(languageTapped), for: .touchUpInside)
+        bottom.append(langKey); weights.append(1.1)
+
+        let space = makeKey(mode == .chinese ? "空白" : "space", fontSize: 15)
+        space.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
+        bottom.append(space); weights.append(3.6)
+
+        if mode == .chinese {
+            let period = makeKey("。", fontSize: 17)
+            period.accessibilityIdentifier = "."
+            period.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
+            bottom.append(period); weights.append(1.0)
+        }
+
+        let ret = makeKey("⏎", fontSize: 17, special: true)
+        ret.addTarget(self, action: #selector(returnTapped), for: .touchUpInside)
+        bottom.append(ret); weights.append(1.6)
+
+        keysStack.addArrangedSubview(row(bottom, weights: weights))
+    }
+
+    private func backspaceKey() -> UIButton {
+        let button = makeKey("⌫", fontSize: 18, special: true)
+        button.addTarget(self, action: #selector(backspaceTapped), for: .touchUpInside)
+        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(backspaceLongPressed(_:)))
+        longPress.minimumPressDuration = 0.4
+        button.addGestureRecognizer(longPress)
+        return button
+    }
+
+    private func symbolKey(_ symbol: String) -> UIButton {
+        let button = makeKey(symbol, fontSize: 18)
+        button.accessibilityIdentifier = symbol
+        button.addTarget(self, action: #selector(symbolTapped(_:)), for: .touchUpInside)
+        return button
+    }
+
+    // MARK: - Candidates
+
+    private func updateCandidates() {
+        for sub in candidateStack.arrangedSubviews {
+            candidateStack.removeArrangedSubview(sub)
+            sub.removeFromSuperview()
+        }
+        composingLabel.text = composing
+
+        var items: [String] = []
+        var isAssociation = false
+        if !composing.isEmpty {
+            items = BoshiamyTable.shared.candidates(for: composing)
+        } else if mode == .chinese, let last = lastCommitted {
+            items = Bigram.suggestions(after: last)
+            isAssociation = true
+        }
+
+        for item in items.prefix(40) {
+            let button = UIButton(type: .system)
+            button.setTitle(item, for: .normal)
+            button.titleLabel?.font = UIFont.systemFont(ofSize: 21)
+            button.setTitleColor(isAssociation ? .secondaryLabel : .label, for: .normal)
+            button.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
+            button.accessibilityIdentifier = item
+            button.addTarget(self, action: #selector(candidateTapped(_:)), for: .touchUpInside)
+            candidateStack.addArrangedSubview(button)
+        }
+        candidateScroll.setContentOffset(.zero, animated: false)
+    }
+
+    private func commit(_ text: String) {
+        if let prev = lastCommitted, text.count == 1 {
+            Bigram.learn(previous: prev, next: text)
+        }
+        textDocumentProxy.insertText(text)
+        if text.count == 1 {
+            lastCommitted = text
+        }
+        composing = ""
+        updateCandidates()
+    }
+
+    // MARK: - Actions
+
+    private func click() {
+        if soundOn {
+            UIDevice.current.playInputClick()
+        }
+    }
+
+    @objc private func letterTapped(_ sender: UIButton) {
+        click()
+        guard let letter = sender.accessibilityIdentifier else { return }
+        if mode == .chinese {
+            if composing.count < 5 {
+                composing += letter
+                updateCandidates()
+            }
+        } else {
+            let text = capsOn ? letter.uppercased() : letter
+            textDocumentProxy.insertText(text)
+            lastCommitted = nil
+            updateCandidates()
+        }
+    }
+
+    @objc private func punctuationTapped(_ sender: UIButton) {
+        click()
+        guard let mark = sender.accessibilityIdentifier else { return }
+        if !composing.isEmpty {
+            // , and . are Boshiamy code components while composing.
+            if composing.count < 5 {
+                composing += mark
+                updateCandidates()
+            }
+        } else {
+            commit(mark == "," ? "，" : "。")
+        }
+    }
+
+    @objc private func symbolTapped(_ sender: UIButton) {
+        click()
+        guard let symbol = sender.accessibilityIdentifier else { return }
+        textDocumentProxy.insertText(symbol)
+        lastCommitted = nil
+        updateCandidates()
+    }
+
+    @objc private func candidateTapped(_ sender: UIButton) {
+        click()
+        guard let text = sender.accessibilityIdentifier else { return }
+        commit(text)
+    }
+
+    @objc private func spaceTapped() {
+        click()
+        if mode == .chinese && !composing.isEmpty {
+            if let first = BoshiamyTable.shared.candidates(for: composing).first {
+                commit(first)
+            } else {
+                composing = ""
+                updateCandidates()
+            }
+        } else {
+            textDocumentProxy.insertText(" ")
+            lastCommitted = nil
+            updateCandidates()
+        }
+    }
+
+    @objc private func backspaceTapped() {
+        click()
+        if !composing.isEmpty {
+            composing.removeLast()
+            updateCandidates()
+        } else {
+            textDocumentProxy.deleteBackward()
+            lastCommitted = nil
+            updateCandidates()
+        }
+    }
+
+    @objc private func backspaceLongPressed(_ gesture: UILongPressGestureRecognizer) {
+        if gesture.state == .began {
+            if !composing.isEmpty {
+                composing = ""
+                updateCandidates()
+            } else {
+                for _ in 0..<10 { textDocumentProxy.deleteBackward() }
+            }
+        }
+    }
+
+    @objc private func returnTapped() {
+        click()
+        if !composing.isEmpty {
+            textDocumentProxy.insertText(composing)
+            composing = ""
+            lastCommitted = nil
+            updateCandidates()
+        } else {
+            textDocumentProxy.insertText("\n")
+            lastCommitted = nil
+            updateCandidates()
+        }
+    }
+
+    @objc private func shiftTapped() {
+        click()
+        capsOn.toggle()
+        rebuildKeys()
+    }
+
+    @objc private func languageTapped() {
+        click()
+        composing = ""
+        mode = (mode == .chinese) ? .english : .chinese
+        rebuildKeys()
+        updateCandidates()
+    }
+
+    @objc private func numbersTapped() {
+        click()
+        composing = ""
+        mode = (mode == .numbers) ? .chinese : .numbers
+        rebuildKeys()
+        updateCandidates()
+    }
+}
