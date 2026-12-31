@@ -283,19 +283,18 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         }
 
         for item in items.prefix(40) {
-            let button = UIButton(type: .custom)
-            button.setTitle(item, for: .normal)
-            button.titleLabel?.font = UIFont.systemFont(ofSize: 21)
-            button.setTitleColor(isAssociation ? UIColor(white: 0.7, alpha: 1) : .white, for: .normal)
-            button.backgroundColor = .clear
-            button.layer.contentsScale = UIScreen.main.scale
-            button.layer.shouldRasterize = false
-            button.titleLabel?.layer.contentsScale = UIScreen.main.scale
-            button.titleLabel?.layer.shouldRasterize = false
-            button.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
-            button.accessibilityIdentifier = item
-            button.addTarget(self, action: #selector(candidateTapped(_:)), for: .touchUpInside)
-            candidateStack.addArrangedSubview(button)
+            let label = UILabel()
+            label.text = item
+            label.font = UIFont.systemFont(ofSize: 21)
+            label.textColor = isAssociation ? UIColor(white: 0.7, alpha: 1) : .white
+            label.textAlignment = .center
+            label.isUserInteractionEnabled = true
+            label.accessibilityIdentifier = item
+            label.layer.contentsScale = UIScreen.main.scale
+            label.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            let tap = UITapGestureRecognizer(target: self, action: #selector(candidateLabelTapped(_:)))
+            label.addGestureRecognizer(tap)
+            candidateStack.addArrangedSubview(label)
         }
         candidateScroll.setContentOffset(.zero, animated: false)
     }
@@ -375,6 +374,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     @objc private func candidateTapped(_ sender: UIButton) {
         click()
         guard let text = sender.accessibilityIdentifier else { return }
+        commit(text)
+    }
+
+    @objc private func candidateLabelTapped(_ gesture: UITapGestureRecognizer) {
+        click()
+        guard let text = gesture.view?.accessibilityIdentifier else { return }
         commit(text)
     }
 
