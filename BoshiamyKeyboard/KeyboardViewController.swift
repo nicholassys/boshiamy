@@ -44,10 +44,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     // MARK: - Layout
 
     private func buildLayout() {
-        view.backgroundColor = UIColor.systemGray5
+        view.backgroundColor = UIColor(red: 0.11, green: 0.15, blue: 0.20, alpha: 1)
 
         composingLabel.font = UIFont.systemFont(ofSize: 15)
-        composingLabel.textColor = .secondaryLabel
+        composingLabel.textColor = UIColor(white: 0.75, alpha: 1)
         composingLabel.textAlignment = .center
         composingLabel.translatesAutoresizingMaskIntoConstraints = false
         composingLabel.widthAnchor.constraint(equalToConstant: 64).isActive = true
@@ -67,7 +67,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         view.addSubview(topBar)
 
         keysStack.axis = .vertical
-        keysStack.spacing = 6
+        keysStack.spacing = 2
         keysStack.distribution = .fillEqually
         keysStack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(keysStack)
@@ -106,16 +106,14 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     // MARK: - Keys
 
     private func makeKey(_ title: String, fontSize: CGFloat = 20, special: Bool = false) -> UIButton {
-        let button = UIButton(type: .system)
+        let button = UIButton(type: .custom)
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = UIFont.systemFont(ofSize: fontSize * keyScale)
-        button.setTitleColor(.label, for: .normal)
-        button.backgroundColor = special ? UIColor.systemGray3 : UIColor.systemBackground
+        button.setTitleColor(.white, for: .normal)
+        button.backgroundColor = .clear
         button.layer.cornerRadius = 6
-        button.layer.shadowColor = UIColor.black.cgColor
-        button.layer.shadowOpacity = 0.15
-        button.layer.shadowOffset = CGSize(width: 0, height: 1)
-        button.layer.shadowRadius = 0
+        button.layer.contentsScale = UIScreen.main.scale
+        button.titleLabel?.layer.contentsScale = UIScreen.main.scale
         return button
     }
 
@@ -137,8 +135,21 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func letterKey(_ letter: String) -> UIButton {
-        let title = (mode == .english && capsOn) ? letter.uppercased() : letter
+        let title = (mode == .chinese || capsOn) ? letter.uppercased() : letter
         let button = makeKey(title)
+        let topRow = Array("qwertyuiop")
+        if let idx = topRow.firstIndex(of: Character(letter)) {
+            let hint = UILabel()
+            hint.text = "\((idx + 1) % 10)"
+            hint.font = UIFont.systemFont(ofSize: 9)
+            hint.textColor = UIColor(white: 0.65, alpha: 1)
+            hint.translatesAutoresizingMaskIntoConstraints = false
+            button.addSubview(hint)
+            NSLayoutConstraint.activate([
+                hint.topAnchor.constraint(equalTo: button.topAnchor, constant: 1),
+                hint.centerXAnchor.constraint(equalTo: button.centerXAnchor)
+            ])
+        }
         button.addTarget(self, action: #selector(letterTapped(_:)), for: .touchUpInside)
         button.accessibilityIdentifier = letter
         return button
@@ -155,7 +166,9 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         case .chinese:
             keysStack.addArrangedSubview(row("qwertyuiop".map { letterKey(String($0)) }))
             keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) } + [letterKey("'")]))
-            var third: [UIButton] = [letterKey("[")]
+            let tongyin = makeKey("同音", fontSize: 15)
+            tongyin.addTarget(self, action: #selector(tongyinTapped), for: .touchUpInside)
+            var third: [UIButton] = [tongyin, letterKey("[")]
             third += "zxcvbnm".map { letterKey(String($0)) }
             third.append(letterKey("]"))
             third.append(backspaceKey())
@@ -171,9 +184,9 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             keysStack.addArrangedSubview(row(third, weights: [1.4] + Array(repeating: 1.0, count: 7) + [1.4]))
         case .numbers:
             keysStack.addArrangedSubview(row("1234567890".map { symbolKey(String($0)) }))
-            keysStack.addArrangedSubview(row(["-", "/", ":", "；", "(", ")", "$", "&", "@", "\""].map { symbolKey($0) }))
-            var third: [UIButton] = [symbolKey("．"), symbolKey("，"), symbolKey("、"), symbolKey("？"), symbolKey("！")]
-            third.append(symbolKey("'"))
+            keysStack.addArrangedSubview(row(["@", "#", "$", "%", "&", "*", "-", "+", "(", ")"].map { symbolKey($0) }))
+            var third: [UIButton] = [makeKey("ALT", fontSize: 13)]
+            third += ["!", "\"", "'", ":", ";", "/", "?"].map { symbolKey($0) }
             third.append(backspaceKey())
             keysStack.addArrangedSubview(row(third))
         }
@@ -186,33 +199,37 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
             bottom.append(globe); weights.append(1.1)
         }
-        let modeKey = makeKey(mode == .numbers ? "中文" : "123", fontSize: 15, special: true)
+        let modeKey = makeKey(mode == .numbers ? "ABC" : "?123", fontSize: 15, special: true)
         modeKey.addTarget(self, action: #selector(numbersTapped), for: .touchUpInside)
         bottom.append(modeKey); weights.append(1.3)
 
-        if mode == .chinese {
+        if true {
             let comma = makeKey("，", fontSize: 17)
             comma.accessibilityIdentifier = ","
             comma.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
             bottom.append(comma); weights.append(1.0)
         }
 
-        let langKey = makeKey(mode == .chinese ? "英" : "中", fontSize: 16, special: true)
+        let langKey = makeKey(mode == .chinese ? "En" : "中", fontSize: 15, special: true)
         langKey.addTarget(self, action: #selector(languageTapped), for: .touchUpInside)
         bottom.append(langKey); weights.append(1.1)
 
-        let space = makeKey(mode == .chinese ? "空白" : "space", fontSize: 15)
+        let space = makeKey(mode == .chinese ? "嘸蝦米" : "English", fontSize: 15)
+        space.backgroundColor = UIColor(white: 0.30, alpha: 1)
+        space.layer.cornerRadius = 6
         space.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
         bottom.append(space); weights.append(3.6)
 
-        if mode == .chinese {
+        if true {
             let period = makeKey("。", fontSize: 17)
             period.accessibilityIdentifier = "."
             period.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
             bottom.append(period); weights.append(1.0)
         }
 
-        let ret = makeKey("⏎", fontSize: 17, special: true)
+        let ret = makeKey("↵", fontSize: 20, special: true)
+        ret.backgroundColor = UIColor(red: 0.22, green: 0.72, blue: 0.68, alpha: 1)
+        ret.layer.cornerRadius = 24
         ret.addTarget(self, action: #selector(returnTapped), for: .touchUpInside)
         bottom.append(ret); weights.append(1.6)
 
@@ -254,10 +271,13 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         }
 
         for item in items.prefix(40) {
-            let button = UIButton(type: .system)
+            let button = UIButton(type: .custom)
             button.setTitle(item, for: .normal)
             button.titleLabel?.font = UIFont.systemFont(ofSize: 21)
-            button.setTitleColor(isAssociation ? .secondaryLabel : .label, for: .normal)
+            button.setTitleColor(isAssociation ? UIColor(white: 0.7, alpha: 1) : .white, for: .normal)
+            button.backgroundColor = .clear
+            button.layer.contentsScale = UIScreen.main.scale
+            button.titleLabel?.layer.contentsScale = UIScreen.main.scale
             button.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
             button.accessibilityIdentifier = item
             button.addTarget(self, action: #selector(candidateTapped(_:)), for: .touchUpInside)
@@ -280,10 +300,19 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     // MARK: - Actions
 
+    private let haptic = UIImpactFeedbackGenerator(style: .light)
     private func click() {
+        haptic.prepare()
+        haptic.impactOccurred(intensity: 0.6)
         if soundOn {
             UIDevice.current.playInputClick()
         }
+    }
+
+    @objc private func tongyinTapped() {
+        click()
+        // 同音：顯示目前組字碼的候選；沒組字時不動作
+        updateCandidates()
     }
 
     @objc private func letterTapped(_ sender: UIButton) {
