@@ -1,4 +1,5 @@
 import UIKit
+import AudioToolbox
 
 final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedback {
 
@@ -68,7 +69,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
         candidateStack.axis = .horizontal
         candidateStack.spacing = 2
-        candidateStack.alignment = .center
+        candidateStack.alignment = .fill
         candidateStack.translatesAutoresizingMaskIntoConstraints = false
         candidateScroll.showsHorizontalScrollIndicator = false
         candidateScroll.translatesAutoresizingMaskIntoConstraints = false
@@ -105,7 +106,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func updateHeight() {
-        let rowHeight: CGFloat = 54 * keyScale
+        let rowHeight: CGFloat = 48 * keyScale
         let total = 40 + 4 + rowHeight * 4 + 2 * 3 + 8
         if let existing = heightConstraint {
             existing.constant = total
@@ -291,7 +292,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             label.isUserInteractionEnabled = true
             label.accessibilityIdentifier = item
             label.layer.contentsScale = UIScreen.main.scale
-            label.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            label.widthAnchor.constraint(equalToConstant: 48).isActive = true
+            label.heightAnchor.constraint(equalToConstant: 40).isActive = true
             let tap = UITapGestureRecognizer(target: self, action: #selector(candidateLabelTapped(_:)))
             label.addGestureRecognizer(tap)
             candidateStack.addArrangedSubview(label)
@@ -316,6 +318,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     private func click() {
         UIDevice.current.playInputClick()
+        AudioServicesPlaySystemSound(1104)
     }
 
     @objc private func tongyinTapped() {
