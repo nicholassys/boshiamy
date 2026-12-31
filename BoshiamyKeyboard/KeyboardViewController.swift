@@ -183,11 +183,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) } + [letterKey("'")]))
             let tongyin = makeKey("同音", fontSize: 15)
             tongyin.addTarget(self, action: #selector(tongyinTapped), for: .touchUpInside)
-            var third: [UIButton] = [tongyin, letterKey("[")]
+            var third: [UIButton] = [tongyin]
             third += "zxcvbnm".map { letterKey(String($0)) }
-            third.append(letterKey("]"))
             third.append(backspaceKey())
-            keysStack.addArrangedSubview(row(third))
+            keysStack.addArrangedSubview(row(third, weights: [1.4] + Array(repeating: 1.0, count: 7) + [1.4]))
         case .english:
             keysStack.addArrangedSubview(row("qwertyuiop".map { letterKey(String($0)) }))
             keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) }))
@@ -201,7 +200,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             keysStack.addArrangedSubview(row("1234567890".map { symbolKey(String($0)) }))
             keysStack.addArrangedSubview(row(["@", "#", "$", "%", "&", "*", "-", "+", "(", ")"].map { symbolKey($0) }))
             var third: [UIButton] = [makeKey("ALT", fontSize: 13)]
-            third += ["!", "\"", "'", ":", ";", "/", "?"].map { symbolKey($0) }
+            third += ["!", "\"", "'", ":", ";", "/", "?", "[", "]"].map { symbolKey($0) }
             third.append(backspaceKey())
             keysStack.addArrangedSubview(row(third))
         }
@@ -240,7 +239,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
         let ret = makeKey("↵", fontSize: 18, special: true)
         ret.backgroundColor = UIColor(red: 0.22, green: 0.72, blue: 0.68, alpha: 1)
-        ret.layer.cornerRadius = 27
+        ret.layer.cornerRadius = 24
         ret.addTarget(self, action: #selector(returnTapped), for: .touchUpInside)
         bottom.append(ret); weights.append(1.1)
 
