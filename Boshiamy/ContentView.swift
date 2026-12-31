@@ -1,6 +1,6 @@
 import SwiftUI
 
-let appVersion = "v1.0"
+let appVersion = "v1.4 2026-12-31"
 
 struct ContentView: View {
     private let defaults = UserDefaults(suiteName: "group.com.linlin.boshiamy")
