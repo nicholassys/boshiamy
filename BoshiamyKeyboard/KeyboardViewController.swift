@@ -13,6 +13,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private var lastCommitted: String?
     private var homophoneItems: [String]?
     private var homophoneReplacing = false
+    private var hasMarkedText = false
 
     private let defaults: UserDefaults? = {
         let configured = "group.com.linlin.boshiamy"
@@ -180,8 +181,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         stack.spacing = 5
         stack.distribution = .fill
         if let firstLetter = keys.dropFirst().first {
-            left.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 0.5).isActive = true
-            right.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 0.5).isActive = true
+            left.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 1.4).isActive = true
+            right.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 0.2).isActive = true
             for key in keys.dropFirst(2).dropLast() {
                 key.widthAnchor.constraint(equalTo: firstLetter.widthAnchor).isActive = true
             }
@@ -305,6 +306,13 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             sub.removeFromSuperview()
         }
         composingLabel.text = composing
+        if !composing.isEmpty {
+            textDocumentProxy.setMarkedText(composing, selectedRange: NSRange(location: composing.count, length: 0))
+            hasMarkedText = true
+        } else if hasMarkedText {
+            textDocumentProxy.unmarkText()
+            hasMarkedText = false
+        }
 
         var items: [String] = []
         var isAssociation = false
@@ -343,11 +351,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         if let prev = lastCommitted, text.count == 1 {
             Bigram.learn(previous: prev, next: text)
         }
+        composing = ""
+        hasMarkedText = false
         textDocumentProxy.insertText(text)
         if text.count == 1 {
             lastCommitted = text
         }
-        composing = ""
         homophoneItems = nil
         updateCandidates()
     }
@@ -468,7 +477,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     @objc private func returnTapped() {
         click()
         if !composing.isEmpty {
-            textDocumentProxy.insertText(composing)
+            textDocumentProxy.unmarkText()
+            hasMarkedText = false
             composing = ""
             lastCommitted = nil
             updateCandidates()
@@ -487,7 +497,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     @objc private func languageTapped() {
         click()
-        composing = ""
+        if !composing.isEmpty {
+            textDocumentProxy.unmarkText()
+            hasMarkedText = false
+            composing = ""
+            lastCommitted = nil
+        }
         mode = (mode == .chinese) ? .english : .chinese
         rebuildKeys()
         updateCandidates()
