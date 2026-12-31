@@ -1,6 +1,6 @@
 import SwiftUI
 
-let appVersion = "v1.7 2026-12-31"
+let appVersion = "v1.8 2026-12-31"
 
 struct ContentView: View {
     private let defaults: UserDefaults? = {
@@ -25,13 +25,6 @@ struct ContentView: View {
         NavigationView {
             Form {
                 Section(header: Text("鍵盤設定")) {
-                    VStack(alignment: .leading) {
-                        Text("按鍵大小：\(Int(keyScale * 100))%")
-                        Slider(value: $keyScale, in: 0.8...1.3, step: 0.05)
-                            .onChange(of: keyScale) { newValue in
-                                defaults?.set(newValue, forKey: "keyScale")
-                            }
-                    }
                     Toggle("按鍵音效（需開啟完整取用）", isOn: $soundOn)
                         .onChange(of: soundOn) { newValue in
                             defaults?.set(newValue, forKey: "soundOn")

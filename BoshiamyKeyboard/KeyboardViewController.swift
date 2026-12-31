@@ -27,10 +27,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         } ?? configured
         return UserDefaults(suiteName: resolved)
     }()
-    private var keyScale: CGFloat {
-        let v = defaults?.double(forKey: "keyScale") ?? 0
-        return v == 0 ? 1.0 : CGFloat(v)
-    }
+    private var keyScale: CGFloat { 1.25 }
     private var soundOn: Bool {
         defaults?.object(forKey: "soundOn") as? Bool ?? true
     }
@@ -171,6 +168,26 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         return button
     }
 
+    private func offsetRow(_ letters: String) -> UIStackView {
+        let left = UIView()
+        let right = UIView()
+        var keys: [UIView] = [left]
+        keys += letters.map { letterKey(String($0)) }
+        keys.append(right)
+        let stack = UIStackView(arrangedSubviews: keys)
+        stack.axis = .horizontal
+        stack.spacing = 5
+        stack.distribution = .fill
+        if let firstLetter = keys.dropFirst().first {
+            left.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 0.5).isActive = true
+            right.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 0.5).isActive = true
+            for key in keys.dropFirst(2).dropLast() {
+                key.widthAnchor.constraint(equalTo: firstLetter.widthAnchor).isActive = true
+            }
+        }
+        return stack
+    }
+
     private func rebuildKeys() {
         updateHeight()
         for sub in keysStack.arrangedSubviews {
@@ -181,7 +198,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         switch mode {
         case .chinese:
             keysStack.addArrangedSubview(row("qwertyuiop".map { letterKey(String($0)) }))
-            keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) }))
+            keysStack.addArrangedSubview(offsetRow("asdfghjkl"))
             let tongyin = makeKey("同音", fontSize: 15)
             tongyin.addTarget(self, action: #selector(tongyinTapped), for: .touchUpInside)
             var third: [UIButton] = [tongyin]
@@ -190,7 +207,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             keysStack.addArrangedSubview(row(third, weights: [1.4] + Array(repeating: 1.0, count: 7) + [1.4]))
         case .english:
             keysStack.addArrangedSubview(row("qwertyuiop".map { letterKey(String($0)) }))
-            keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) }))
+            keysStack.addArrangedSubview(offsetRow("asdfghjkl"))
             let shift = makeKey(capsOn ? "⬆︎" : "⇧", special: capsOn)
             shift.addTarget(self, action: #selector(shiftTapped), for: .touchUpInside)
             var third: [UIButton] = [shift]
@@ -216,33 +233,33 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         }
         let langKey = makeKey(mode == .chinese ? "En" : "中", fontSize: 15, special: true)
         langKey.addTarget(self, action: #selector(languageTapped), for: .touchUpInside)
-        bottom.append(langKey); weights.append(1.0)
+        bottom.append(langKey); weights.append(0.8)
 
         let modeKey = makeKey(mode == .numbers ? "ABC" : "?123", fontSize: 14, special: true)
         modeKey.addTarget(self, action: #selector(numbersTapped), for: .touchUpInside)
-        bottom.append(modeKey); weights.append(1.1)
+        bottom.append(modeKey); weights.append(0.9)
 
         let comma = makeKey(",", fontSize: 16)
         comma.accessibilityIdentifier = ","
         comma.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
-        bottom.append(comma); weights.append(0.8)
+        bottom.append(comma); weights.append(0.6)
 
         let space = makeKey(mode == .chinese ? "嘸蝦米" : "English", fontSize: 14)
         space.backgroundColor = UIColor(white: 0.30, alpha: 1)
         space.layer.cornerRadius = 6
         space.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
-        bottom.append(space); weights.append(3.2)
+        bottom.append(space); weights.append(4.2)
 
         let period = makeKey(".", fontSize: 16)
         period.accessibilityIdentifier = "."
         period.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
-        bottom.append(period); weights.append(0.8)
+        bottom.append(period); weights.append(0.6)
 
         let ret = makeKey("↵", fontSize: 18, special: true)
         ret.backgroundColor = UIColor(red: 0.22, green: 0.72, blue: 0.68, alpha: 1)
         ret.layer.cornerRadius = 24
         ret.addTarget(self, action: #selector(returnTapped), for: .touchUpInside)
-        bottom.append(ret); weights.append(1.1)
+        bottom.append(ret); weights.append(1.0)
 
         keysStack.addArrangedSubview(row(bottom, weights: weights))
     }

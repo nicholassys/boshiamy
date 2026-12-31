@@ -22,6 +22,7 @@ final class BoshiamyTable {
         }
         var inChardef = false
         var entries: [(code: String, char: String)] = []
+        var seenChars = Set<String>()
         entries.reserveCapacity(40000)
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.hasPrefix("%chardef begin") { inChardef = true; continue }
@@ -34,7 +35,7 @@ final class BoshiamyTable {
             guard !code.isEmpty, !char.isEmpty else { continue }
             entries.append((code, char))
             exact[code, default: []].append(char)
-            if char.count == 1 && !allChars.contains(char) { allChars.append(char) }
+            if char.count == 1 && seenChars.insert(char).inserted { allChars.append(char) }
         }
         // Prefix map: shorter codes first so common short-code chars rank higher.
         let sorted = entries.sorted { $0.code.count < $1.code.count }
