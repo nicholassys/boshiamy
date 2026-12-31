@@ -404,14 +404,11 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     @objc private func punctuationTapped(_ sender: UIButton) {
         click()
         guard let mark = sender.accessibilityIdentifier else { return }
-        if !composing.isEmpty {
-            // , and . are Boshiamy code components while composing.
-            if composing.count < 5 {
-                composing += mark
-                updateCandidates()
-            }
-        } else {
-            commit(mark == "," ? "，" : "。")
+        // . is a Boshiamy root key: always compose, never direct punctuation.
+        if composing.count < 5 {
+            composing += mark
+            homophoneItems = nil
+            updateCandidates()
         }
     }
 
