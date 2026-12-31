@@ -1,6 +1,6 @@
 import SwiftUI
 
-let appVersion = "v1.9 2026-12-31"
+let appVersion = "v2.0 2026-12-31"
 
 struct ContentView: View {
     private let defaults: UserDefaults? = {

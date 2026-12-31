@@ -8,6 +8,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private enum Mode { case chinese, english, numbers }
     private var mode: Mode = .chinese
     private var capsOn = false
+    private var altPage = false
     private var composing = ""
     private var lastCommitted: String?
     private var homophoneItems: [String]?
@@ -63,7 +64,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         composingLabel.textColor = UIColor(white: 0.75, alpha: 1)
         composingLabel.textAlignment = .center
         composingLabel.translatesAutoresizingMaskIntoConstraints = false
-        composingLabel.widthAnchor.constraint(equalToConstant: 64).isActive = true
+        composingLabel.widthAnchor.constraint(equalToConstant: 36).isActive = true
 
         candidateStack.axis = .horizontal
         candidateStack.spacing = 2
@@ -215,12 +216,21 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             third.append(backspaceKey())
             keysStack.addArrangedSubview(row(third, weights: [1.4] + Array(repeating: 1.0, count: 7) + [1.4]))
         case .numbers:
-            keysStack.addArrangedSubview(row("1234567890".map { symbolKey(String($0)) }))
-            keysStack.addArrangedSubview(row(["@", "#", "$", "%", "&", "*", "-", "+", "(", ")"].map { symbolKey($0) }))
-            var third: [UIButton] = [makeKey("ALT", fontSize: 13)]
-            third += ["!", "\"", "'", ":", ";", "/", "?", "[", "]"].map { symbolKey($0) }
-            third.append(backspaceKey())
-            keysStack.addArrangedSubview(row(third))
+            if altPage {
+                keysStack.addArrangedSubview(row(["~", "`", "|", "•", "√", "π", "÷", "×", "{", "}"].map { symbolKey($0) }))
+                keysStack.addArrangedSubview(row(["£", "¢", "€", "°", "^", "_", "=", "[", "]", ","].map { symbolKey($0) }))
+                var third: [UIButton] = [altKey()]
+                third += ["™", "®", "©", "¶", "\\", "<", ">"].map { symbolKey($0) }
+                third.append(backspaceKey())
+                keysStack.addArrangedSubview(row(third, weights: [1.4] + Array(repeating: 1.0, count: 7) + [1.4]))
+            } else {
+                keysStack.addArrangedSubview(row("1234567890".map { symbolKey(String($0)) }))
+                keysStack.addArrangedSubview(row(["@", "#", "$", "%", "&", "*", "-", "+", "(", ")"].map { symbolKey($0) }))
+                var third: [UIButton] = [altKey()]
+                third += ["!", "\"", "'", ":", ";", "/", "?"].map { symbolKey($0) }
+                third.append(backspaceKey())
+                keysStack.addArrangedSubview(row(third, weights: [1.4] + Array(repeating: 1.0, count: 7) + [1.4]))
+            }
         }
 
         // Bottom row (Android order: En ?123 , space . enter)
@@ -239,16 +249,11 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         modeKey.addTarget(self, action: #selector(numbersTapped), for: .touchUpInside)
         bottom.append(modeKey); weights.append(0.9)
 
-        let comma = makeKey(",", fontSize: 16)
-        comma.accessibilityIdentifier = ","
-        comma.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
-        bottom.append(comma); weights.append(0.6)
-
         let space = makeKey(mode == .chinese ? "嘸蝦米" : "English", fontSize: 14)
         space.backgroundColor = UIColor(white: 0.30, alpha: 1)
         space.layer.cornerRadius = 6
         space.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
-        bottom.append(space); weights.append(4.2)
+        bottom.append(space); weights.append(4.8)
 
         let period = makeKey(".", fontSize: 16)
         period.accessibilityIdentifier = "."
@@ -262,6 +267,18 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         bottom.append(ret); weights.append(1.0)
 
         keysStack.addArrangedSubview(row(bottom, weights: weights))
+    }
+
+    private func altKey() -> UIButton {
+        let button = makeKey("ALT", fontSize: 13)
+        button.addTarget(self, action: #selector(altTapped), for: .touchUpInside)
+        return button
+    }
+
+    @objc private func altTapped() {
+        click()
+        altPage.toggle()
+        rebuildKeys()
     }
 
     private func backspaceKey() -> UIButton {
