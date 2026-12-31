@@ -181,8 +181,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         stack.spacing = 5
         stack.distribution = .fill
         if let firstLetter = keys.dropFirst().first {
-            left.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 1.4).isActive = true
-            right.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 0.2).isActive = true
+            left.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 0.4).isActive = true
+            right.widthAnchor.constraint(equalTo: firstLetter.widthAnchor, multiplier: 0.4).isActive = true
             for key in keys.dropFirst(2).dropLast() {
                 key.widthAnchor.constraint(equalTo: firstLetter.widthAnchor).isActive = true
             }
