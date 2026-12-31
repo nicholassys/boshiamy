@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<rect width="1024" height="1024" fill="#1c2633"/>
+<circle cx="512" cy="512" r="320" fill="#38b8ad"/>
+<g fill="#ffffff">
+<rect x="332" y="392" width="52" height="52" rx="10"/>
+<rect x="408" y="392" width="52" height="52" rx="10"/>
+<rect x="484" y="392" width="52" height="52" rx="10"/>
+<rect x="560" y="392" width="52" height="52" rx="10"/>
+<rect x="636" y="392" width="52" height="52" rx="10"/>
+<rect x="332" y="468" width="52" height="52" rx="10"/>
+<rect x="408" y="468" width="52" height="52" rx="10"/>
+<rect x="484" y="468" width="52" height="52" rx="10"/>
+<rect x="560" y="468" width="52" height="52" rx="10"/>
+<rect x="636" y="468" width="52" height="52" rx="10"/>
+<rect x="332" y="544" width="52" height="52" rx="10"/>
+<rect x="408" y="544" width="52" height="52" rx="10"/>
+<rect x="484" y="544" width="52" height="52" rx="10"/>
+<rect x="560" y="544" width="52" height="52" rx="10"/>
+<rect x="636" y="544" width="52" height="52" rx="10"/>
+<rect x="408" y="620" width="208" height="52" rx="10"/>
+</g>
+</svg>
