@@ -9,8 +9,22 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private var capsOn = false
     private var composing = ""
     private var lastCommitted: String?
+    private var homophoneItems: [String]?
 
-    private let defaults = UserDefaults(suiteName: "group.com.linlin.boshiamy")
+    private let defaults: UserDefaults? = {
+        let configured = "group.com.linlin.boshiamy"
+        var candidates = [configured]
+        if let alt = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
+            candidates += alt.filter { $0.hasPrefix(configured) }
+        }
+        if let bundleID = Bundle.main.bundleIdentifier, let team = bundleID.split(separator: ".").last {
+            candidates.append("\(configured).\(team)")
+        }
+        let resolved = candidates.first {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
+        } ?? configured
+        return UserDefaults(suiteName: resolved)
+    }()
     private var keyScale: CGFloat {
         let v = defaults?.double(forKey: "keyScale") ?? 0
         return v == 0 ? 1.0 : CGFloat(v)
@@ -76,13 +90,13 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             topBar.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
             topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
             topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
-            topBar.heightAnchor.constraint(equalToConstant: 44),
+            topBar.heightAnchor.constraint(equalToConstant: 40),
             candidateStack.topAnchor.constraint(equalTo: candidateScroll.topAnchor),
             candidateStack.bottomAnchor.constraint(equalTo: candidateScroll.bottomAnchor),
             candidateStack.leadingAnchor.constraint(equalTo: candidateScroll.leadingAnchor),
             candidateStack.trailingAnchor.constraint(equalTo: candidateScroll.trailingAnchor),
             candidateStack.heightAnchor.constraint(equalTo: candidateScroll.heightAnchor),
-            keysStack.topAnchor.constraint(equalTo: topBar.bottomAnchor, constant: 6),
+            keysStack.topAnchor.constraint(equalTo: topBar.bottomAnchor, constant: 4),
             keysStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
             keysStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
             keysStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6)
@@ -91,8 +105,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func updateHeight() {
-        let rowHeight: CGFloat = 50 * keyScale
-        let total = 44 + 6 + rowHeight * 4 + 6 * 3 + 10
+        let rowHeight: CGFloat = 54 * keyScale
+        let total = 40 + 4 + rowHeight * 4 + 2 * 3 + 8
         if let existing = heightConstraint {
             existing.constant = total
         } else {
@@ -191,47 +205,43 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             keysStack.addArrangedSubview(row(third))
         }
 
-        // Bottom row
+        // Bottom row (Android order: En ?123 , space . enter)
         var bottom: [UIButton] = []
         var weights: [CGFloat] = []
         if needsInputModeSwitchKey {
-            let globe = makeKey("🌐", fontSize: 17, special: true)
+            let globe = makeKey("🌐", fontSize: 15, special: true)
             globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
-            bottom.append(globe); weights.append(1.1)
+            bottom.append(globe); weights.append(0.9)
         }
-        let modeKey = makeKey(mode == .numbers ? "ABC" : "?123", fontSize: 15, special: true)
-        modeKey.addTarget(self, action: #selector(numbersTapped), for: .touchUpInside)
-        bottom.append(modeKey); weights.append(1.3)
-
-        if true {
-            let comma = makeKey("，", fontSize: 17)
-            comma.accessibilityIdentifier = ","
-            comma.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
-            bottom.append(comma); weights.append(1.0)
-        }
-
         let langKey = makeKey(mode == .chinese ? "En" : "中", fontSize: 15, special: true)
         langKey.addTarget(self, action: #selector(languageTapped), for: .touchUpInside)
-        bottom.append(langKey); weights.append(1.1)
+        bottom.append(langKey); weights.append(1.0)
 
-        let space = makeKey(mode == .chinese ? "嘸蝦米" : "English", fontSize: 15)
+        let modeKey = makeKey(mode == .numbers ? "ABC" : "?123", fontSize: 14, special: true)
+        modeKey.addTarget(self, action: #selector(numbersTapped), for: .touchUpInside)
+        bottom.append(modeKey); weights.append(1.1)
+
+        let comma = makeKey(",", fontSize: 16)
+        comma.accessibilityIdentifier = ","
+        comma.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
+        bottom.append(comma); weights.append(0.8)
+
+        let space = makeKey(mode == .chinese ? "嘸蝦米" : "English", fontSize: 14)
         space.backgroundColor = UIColor(white: 0.30, alpha: 1)
         space.layer.cornerRadius = 6
         space.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
-        bottom.append(space); weights.append(3.6)
+        bottom.append(space); weights.append(3.2)
 
-        if true {
-            let period = makeKey("。", fontSize: 17)
-            period.accessibilityIdentifier = "."
-            period.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
-            bottom.append(period); weights.append(1.0)
-        }
+        let period = makeKey(".", fontSize: 16)
+        period.accessibilityIdentifier = "."
+        period.addTarget(self, action: #selector(punctuationTapped(_:)), for: .touchUpInside)
+        bottom.append(period); weights.append(0.8)
 
-        let ret = makeKey("↵", fontSize: 20, special: true)
+        let ret = makeKey("↵", fontSize: 18, special: true)
         ret.backgroundColor = UIColor(red: 0.22, green: 0.72, blue: 0.68, alpha: 1)
-        ret.layer.cornerRadius = 24
+        ret.layer.cornerRadius = 27
         ret.addTarget(self, action: #selector(returnTapped), for: .touchUpInside)
-        bottom.append(ret); weights.append(1.6)
+        bottom.append(ret); weights.append(1.1)
 
         keysStack.addArrangedSubview(row(bottom, weights: weights))
     }
@@ -263,7 +273,9 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
         var items: [String] = []
         var isAssociation = false
-        if !composing.isEmpty {
+        if let homophones = homophoneItems {
+            items = homophones
+        } else if !composing.isEmpty {
             items = BoshiamyTable.shared.candidates(for: composing)
         } else if mode == .chinese, let last = lastCommitted {
             items = Bigram.suggestions(after: last)
@@ -277,7 +289,9 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             button.setTitleColor(isAssociation ? UIColor(white: 0.7, alpha: 1) : .white, for: .normal)
             button.backgroundColor = .clear
             button.layer.contentsScale = UIScreen.main.scale
+            button.layer.shouldRasterize = false
             button.titleLabel?.layer.contentsScale = UIScreen.main.scale
+            button.titleLabel?.layer.shouldRasterize = false
             button.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
             button.accessibilityIdentifier = item
             button.addTarget(self, action: #selector(candidateTapped(_:)), for: .touchUpInside)
@@ -295,23 +309,27 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             lastCommitted = text
         }
         composing = ""
+        homophoneItems = nil
         updateCandidates()
     }
 
     // MARK: - Actions
 
-    private let haptic = UIImpactFeedbackGenerator(style: .light)
     private func click() {
-        haptic.prepare()
-        haptic.impactOccurred(intensity: 0.6)
-        if soundOn {
-            UIDevice.current.playInputClick()
-        }
+        UIDevice.current.playInputClick()
     }
 
     @objc private func tongyinTapped() {
         click()
-        // 同音：顯示目前組字碼的候選；沒組字時不動作
+        let base: String?
+        if !composing.isEmpty {
+            base = BoshiamyTable.shared.candidates(for: composing).first
+        } else {
+            base = lastCommitted
+        }
+        guard let target = base else { return }
+        let list = BoshiamyTable.shared.homophones(of: target)
+        homophoneItems = list.isEmpty ? nil : list
         updateCandidates()
     }
 
@@ -321,6 +339,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         if mode == .chinese {
             if composing.count < 5 {
                 composing += letter
+                homophoneItems = nil
                 updateCandidates()
             }
         } else {

@@ -6,6 +6,8 @@ final class BoshiamyTable {
     static let shared = BoshiamyTable()
 
     private var exact: [String: [String]] = [:]
+    private var allChars: [String] = []
+    private var pinyinIndex: [String: [String]] = [:]
     private var prefix: [String: [String]] = [:]
     private(set) var loaded = false
 
@@ -32,6 +34,7 @@ final class BoshiamyTable {
             guard !code.isEmpty, !char.isEmpty else { continue }
             entries.append((code, char))
             exact[code, default: []].append(char)
+            if char.count == 1 && !allChars.contains(char) { allChars.append(char) }
         }
         // Prefix map: shorter codes first so common short-code chars rank higher.
         let sorted = entries.sorted { $0.code.count < $1.code.count }
@@ -59,5 +62,25 @@ final class BoshiamyTable {
             }
         }
         return result
+    }
+}
+
+extension BoshiamyTable {
+    private static func pinyin(of char: String) -> String? {
+        let mutable = NSMutableString(string: char)
+        guard CFStringTransform(mutable, nil, kCFStringTransformToLatin, false),
+              CFStringTransform(mutable, nil, kCFStringTransformStripDiacritics, false) else { return nil }
+        let result = (mutable as String).lowercased().replacingOccurrences(of: " ", with: "")
+        return result.isEmpty ? nil : result
+    }
+    /// 同音字：同拼音（不分聲調）的字
+    func homophones(of char: String) -> [String] {
+        if pinyinIndex.isEmpty {
+            for c in allChars {
+                if let py = Self.pinyin(of: c) { pinyinIndex[py, default: []].append(c) }
+            }
+        }
+        guard let py = Self.pinyin(of: char) else { return [] }
+        return (pinyinIndex[py] ?? []).filter { $0 != char }
     }
 }
