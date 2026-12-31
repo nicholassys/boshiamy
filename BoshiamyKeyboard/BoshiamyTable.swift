@@ -8,6 +8,7 @@ final class BoshiamyTable {
     private var exact: [String: [String]] = [:]
     private var allChars: [String] = []
     private var pinyinIndex: [String: [String]] = [:]
+    private var minCodeLength: [String: Int] = [:]
     private var prefix: [String: [String]] = [:]
     private(set) var loaded = false
 
@@ -35,6 +36,9 @@ final class BoshiamyTable {
             guard !code.isEmpty, !char.isEmpty else { continue }
             entries.append((code, char))
             exact[code, default: []].append(char)
+            if char.count == 1 {
+                minCodeLength[char] = min(minCodeLength[char] ?? 99, code.count)
+            }
             if char.count == 1 && seenChars.insert(char).inserted { allChars.append(char) }
         }
         // Prefix map: shorter codes first so common short-code chars rank higher.
@@ -82,6 +86,8 @@ extension BoshiamyTable {
             }
         }
         guard let py = Self.pinyin(of: char) else { return [] }
-        return (pinyinIndex[py] ?? []).filter { $0 != char }
+        return (pinyinIndex[py] ?? [])
+            .filter { $0 != char }
+            .sorted { (minCodeLength[$0] ?? 99) < (minCodeLength[$1] ?? 99) }
     }
 }
