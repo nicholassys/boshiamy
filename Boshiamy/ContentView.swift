@@ -1,9 +1,22 @@
 import SwiftUI
 
-let appVersion = "v1.6 2026-12-31"
+let appVersion = "v1.7 2026-12-31"
 
 struct ContentView: View {
-    private let defaults = UserDefaults(suiteName: "group.com.linlin.boshiamy")
+    private let defaults: UserDefaults? = {
+        let configured = "group.com.linlin.boshiamy"
+        var candidates = [configured]
+        if let alt = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] {
+            candidates += alt.filter { $0.hasPrefix(configured) }
+        }
+        if let bundleID = Bundle.main.bundleIdentifier, let team = bundleID.split(separator: ".").last {
+            candidates.append("\(configured).\(team)")
+        }
+        let resolved = candidates.first {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
+        } ?? configured
+        return UserDefaults(suiteName: resolved)
+    }()
     @State private var keyScale: Double = 1.0
     @State private var soundOn: Bool = true
     @State private var testText: String = ""

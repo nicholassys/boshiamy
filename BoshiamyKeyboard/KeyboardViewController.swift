@@ -11,6 +11,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private var composing = ""
     private var lastCommitted: String?
     private var homophoneItems: [String]?
+    private var homophoneReplacing = false
 
     private let defaults: UserDefaults? = {
         let configured = "group.com.linlin.boshiamy"
@@ -180,7 +181,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         switch mode {
         case .chinese:
             keysStack.addArrangedSubview(row("qwertyuiop".map { letterKey(String($0)) }))
-            keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) } + [letterKey("'")]))
+            keysStack.addArrangedSubview(row("asdfghjkl".map { letterKey(String($0)) }))
             let tongyin = makeKey("同音", fontSize: 15)
             tongyin.addTarget(self, action: #selector(tongyinTapped), for: .touchUpInside)
             var third: [UIButton] = [tongyin]
@@ -301,6 +302,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func commit(_ text: String) {
+        if homophoneReplacing {
+            textDocumentProxy.deleteBackward()
+            homophoneReplacing = false
+        }
         if let prev = lastCommitted, text.count == 1 {
             Bigram.learn(previous: prev, next: text)
         }
@@ -331,6 +336,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         guard let target = base else { return }
         let list = BoshiamyTable.shared.homophones(of: target)
         homophoneItems = list.isEmpty ? nil : list
+        homophoneReplacing = composing.isEmpty && !list.isEmpty
+        composingLabel.text = "同音"
         updateCandidates()
     }
 
